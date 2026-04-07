@@ -8,9 +8,9 @@
 namespace cn {
 struct ClangToGraphMLBuilder::PersistentData
 {
-    explicit constexpr PersistentData(std::pmr::memory_resource* resource)
-        : allocator(resource), temp_resource(resource),
-          temp_allocator(&temp_resource)
+    explicit constexpr PersistentData(
+        std::pmr::polymorphic_allocator<> allocator)
+        : allocator(allocator)
     {
     }
 
@@ -22,8 +22,6 @@ struct ClangToGraphMLBuilder::PersistentData
 
     /// For data which lives throughout the whole parse
     std::pmr::polymorphic_allocator<> allocator;
-    std::pmr::monotonic_buffer_resource temp_resource;
-    std::pmr::polymorphic_allocator<> temp_allocator;
     OrderedCollection<Job*> finished_jobs{allocator};
     // all symbols by their unique id
     Map<String, Symbol*> symbols_by_usr{allocator};
@@ -95,8 +93,9 @@ struct ClangToGraphMLBuilder::Job
         auto usr = OwningCXString::clang_getCursorUSR(cursor).copy_to_string(
             shared_data->allocator);
 
-        if (shared_data->symbols_by_usr.contains(usr)) {
-            Symbol* out = shared_data->symbols_by_usr[std::move(usr)];
+        if (auto iter = shared_data->symbols_by_usr.find(usr);
+            iter != std::end(shared_data->symbols_by_usr)) {
+            Symbol* out = iter->second;
             out->try_visit_children(*this, cursor);
             assert(out->symbol_kind == T::kind);
             T* upcasted = out->upcast<T>();

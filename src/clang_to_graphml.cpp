@@ -7,9 +7,9 @@
 namespace cn {
 
 ClangToGraphMLBuilder::ClangToGraphMLBuilder(
-    std::pmr::memory_resource& memory_resource)
-    : m_allocator(&memory_resource),
-      m_data(m_allocator.new_object<PersistentData>(&memory_resource))
+    std::pmr::polymorphic_allocator<> allocator)
+    : m_allocator(allocator),
+      m_data(m_allocator.new_object<PersistentData>(allocator))
 {
 }
 
@@ -210,7 +210,10 @@ void symbol_recursive_visitor(Symbol* symbol, pugi::xml_node& graph_node)
     const size_t num_children = symbol->get_num_symbols_this_references();
     for (size_t i = 0; i < num_children; ++i) {
         Symbol* target = symbol->get_symbol_this_references(i);
-        assert(target != symbol);
+        if (target == symbol) {
+            std::ignore = std::fprintf(stderr, "Warning: recursive symbol %s\n",
+                                       symbol->display_name.c_str());
+        }
         auto node = graph_node.append_child("edge");
         node.append_attribute("source").set_value(symbol->display_name);
         symbol_recursive_visitor(target, graph_node);

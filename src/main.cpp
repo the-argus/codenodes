@@ -86,9 +86,9 @@ int main(int argc, const char* argv[])
 
     // all memory is leaked, we do not free anything throughout the whole
     // program, though we can free it all at the end of this function
-    std::pmr::monotonic_buffer_resource memory_resource{};
+    std::pmr::monotonic_buffer_resource arena{};
 
-    cn::ClangToGraphMLBuilder graph_builder(memory_resource);
+    cn::ClangToGraphMLBuilder graph_builder(&arena);
 
     for (const auto& entry : ccs) {
 

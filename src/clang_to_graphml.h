@@ -9,7 +9,7 @@ namespace cn {
 class ClangToGraphMLBuilder
 {
   public:
-    explicit ClangToGraphMLBuilder(std::pmr::memory_resource& memory_resource);
+    explicit ClangToGraphMLBuilder(std::pmr::polymorphic_allocator<> allocator);
     ClangToGraphMLBuilder(const ClangToGraphMLBuilder&) = delete;
     ClangToGraphMLBuilder& operator=(const ClangToGraphMLBuilder&) = delete;
     ClangToGraphMLBuilder(ClangToGraphMLBuilder&&) = delete;
