@@ -57,23 +57,23 @@ parse_compile_commands_json_file_separated_args(
     std::vector<CompileCommandEntry> actual_output_format;
     actual_output_format.reserve(compile_commands.size());
 
-    std::transform(compile_commands.begin(), compile_commands.end(),
-                   std::back_inserter(actual_output_format),
-                   [](CompileCommandEntrySeparatedArgsSchema& separated) {
-                       std::string concatenated;
-                       for (auto& arg : separated.arguments) {
-                           concatenated += std::move(arg);
-                           if (&arg != &separated.arguments.back()) {
-                               concatenated += " ";
-                           }
-                       }
-                       return CompileCommandEntry{
-                           .directory = std::move(separated.directory),
-                           .command = std::move(concatenated),
-                           .file = std::move(separated.file),
-                           .output = std::move(separated.output),
-                       };
-                   });
+    std::ranges::transform(
+        compile_commands, std::back_inserter(actual_output_format),
+        [](CompileCommandEntrySeparatedArgsSchema& separated) {
+            std::string concatenated;
+            for (std::string& arg : separated.arguments) {
+                concatenated += arg;
+                if (&arg != &separated.arguments.back()) {
+                    concatenated += " ";
+                }
+            }
+            return CompileCommandEntry{
+                .directory = std::move(separated.directory),
+                .command = std::move(concatenated),
+                .file = std::move(separated.file),
+                .output = std::move(separated.output),
+            };
+        });
 
     return std::move(actual_output_format);
 }

@@ -9,12 +9,12 @@ namespace cn {
 class ClangToGraphMLBuilder
 {
   public:
-    explicit ClangToGraphMLBuilder(std::pmr::memory_resource& memory_resource);
+    explicit ClangToGraphMLBuilder();
     ClangToGraphMLBuilder(const ClangToGraphMLBuilder&) = delete;
     ClangToGraphMLBuilder& operator=(const ClangToGraphMLBuilder&) = delete;
     ClangToGraphMLBuilder(ClangToGraphMLBuilder&&) = delete;
     ClangToGraphMLBuilder& operator=(ClangToGraphMLBuilder&&) = delete;
-    ~ClangToGraphMLBuilder();
+    ~ClangToGraphMLBuilder() = default;
 
     /// Add a file to parse along with its commandline arguments
     void parse(const char* filename,
@@ -29,9 +29,14 @@ class ClangToGraphMLBuilder
     struct PersistentData;
 
   private:
-    std::pmr::polymorphic_allocator<> m_allocator;
+    [[nodiscard]] constexpr std::pmr::polymorphic_allocator<> allocator()
+    {
+        return &m_arena;
+    }
+
+    std::pmr::monotonic_buffer_resource m_arena;
     // data that persists between calls to parse
-    PersistentData* m_data;
+    PersistentData& m_data;
 };
 
 } // namespace cn

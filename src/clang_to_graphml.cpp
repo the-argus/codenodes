@@ -6,24 +6,18 @@
 
 namespace cn {
 
-ClangToGraphMLBuilder::ClangToGraphMLBuilder(
-    std::pmr::memory_resource& memory_resource)
-    : m_allocator(&memory_resource),
-      m_data(m_allocator.new_object<PersistentData>(&memory_resource))
+ClangToGraphMLBuilder::ClangToGraphMLBuilder()
+    : m_data(*std::pmr::polymorphic_allocator<>{&m_arena}
+                  .new_object<PersistentData>(&m_arena))
 {
-}
-
-ClangToGraphMLBuilder::~ClangToGraphMLBuilder()
-{
-    m_allocator.delete_object(m_data);
 }
 
 void ClangToGraphMLBuilder::parse(
     const char* filename, std::span<const char* const> command_args) noexcept
 {
-    Job* job = m_allocator.new_object<Job>(m_data);
+    Job* job = allocator().new_object<Job>(m_data);
     job->run(filename, command_args);
-    m_data->finished_jobs.emplace_back(job);
+    m_data.finished_jobs.emplace_back(job);
 }
 
 enum CXChildVisitResult ClangToGraphMLBuilder::Job::top_level_cursor_visitor(
@@ -38,7 +32,6 @@ enum CXChildVisitResult ClangToGraphMLBuilder::Job::top_level_cursor_visitor(
     // }
 
     auto* job = static_cast<Job*>(userdata);
-    PersistentData* data = job->shared_data;
 
     enum CXCursorKind kind = clang_getCursorKind(current_cursor);
 
@@ -210,7 +203,10 @@ void symbol_recursive_visitor(Symbol* symbol, pugi::xml_node& graph_node)
     const size_t num_children = symbol->get_num_symbols_this_references();
     for (size_t i = 0; i < num_children; ++i) {
         Symbol* target = symbol->get_symbol_this_references(i);
-        assert(target != symbol);
+        if (target == symbol) {
+            std::ignore = std::fprintf(stderr, "Warning: recursive symbol %s\n",
+                                       symbol->display_name.c_str());
+        }
         auto node = graph_node.append_child("edge");
         node.append_attribute("source").set_value(symbol->display_name);
         symbol_recursive_visitor(target, graph_node);
@@ -248,10 +244,10 @@ bool ClangToGraphMLBuilder::finish(std::ostream& output) noexcept
     graph.append_attribute("edgedefault").set_value("directed");
 
     // for display purposes, also i think an empty id is invalid
-    this->m_data->global_namespace.display_name = "GLOBAL_NAMESPACE";
+    this->m_data.global_namespace.display_name = "GLOBAL_NAMESPACE";
 
     // add all nodes and edges
-    symbol_recursive_visitor(&this->m_data->global_namespace, graph);
+    symbol_recursive_visitor(&this->m_data.global_namespace, graph);
 
     doc.save(output);
     return true;

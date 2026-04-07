@@ -8,9 +8,9 @@
 namespace cn {
 struct ClangToGraphMLBuilder::PersistentData
 {
-    explicit constexpr PersistentData(std::pmr::memory_resource* resource)
-        : allocator(resource), temp_resource(resource),
-          temp_allocator(&temp_resource)
+    explicit constexpr PersistentData(
+        std::pmr::polymorphic_allocator<> allocator)
+        : allocator(allocator)
     {
     }
 
@@ -22,19 +22,17 @@ struct ClangToGraphMLBuilder::PersistentData
 
     /// For data which lives throughout the whole parse
     std::pmr::polymorphic_allocator<> allocator;
-    std::pmr::monotonic_buffer_resource temp_resource;
-    std::pmr::polymorphic_allocator<> temp_allocator;
     OrderedCollection<Job*> finished_jobs{allocator};
     // all symbols by their unique id
     Map<String, Symbol*> symbols_by_usr{allocator};
     // forest of definitions
     NamespaceSymbol global_namespace{
-        allocator, nullptr, String{}, {}, String{}};
+        allocator, nullptr, String{allocator}, {}, String{allocator}};
 };
 
 struct ClangToGraphMLBuilder::Job
 {
-    explicit Job(PersistentData* data) : shared_data(data) {}
+    explicit Job(PersistentData& data) : shared_data(data) {}
 
     void run(const char* filename,
              std::span<const char* const> command_args) noexcept;
@@ -93,10 +91,11 @@ struct ClangToGraphMLBuilder::Job
     T& create_or_find_symbol_with_cursor(CXCursor cursor)
     {
         auto usr = OwningCXString::clang_getCursorUSR(cursor).copy_to_string(
-            shared_data->allocator);
+            shared_data.allocator);
 
-        if (shared_data->symbols_by_usr.contains(usr)) {
-            Symbol* out = shared_data->symbols_by_usr[std::move(usr)];
+        if (auto iter = shared_data.symbols_by_usr.find(usr);
+            iter != std::end(shared_data.symbols_by_usr)) {
+            Symbol* out = iter->second;
             out->try_visit_children(*this, cursor);
             assert(out->symbol_kind == T::kind);
             T* upcasted = out->upcast<T>();
@@ -117,7 +116,7 @@ struct ClangToGraphMLBuilder::Job
         semantic_parent = create_or_find_symbol_with_cursor_runtime_known_type(
             semantic_parent_cursor);
 
-        String display_name{shared_data->allocator};
+        String display_name{shared_data.allocator};
         if (semantic_parent && !semantic_parent->display_name.empty()) {
             constexpr std::string_view delimiter = "::";
             const std::string_view parent_display_name =
@@ -131,27 +130,27 @@ struct ClangToGraphMLBuilder::Job
             display_name.append(our_name.c_str(), out_name_length);
         } else {
             display_name = OwningCXString::clang_getCursorDisplayName(cursor)
-                               .copy_to_string(shared_data->allocator);
+                               .copy_to_string(shared_data.allocator);
         }
 
-        T* out = shared_data->allocator.new_object<T>(
-            shared_data->allocator, semantic_parent, std::move(usr), cursor,
+        T* out = shared_data.allocator.new_object<T>(
+            shared_data.allocator, semantic_parent, std::move(usr), cursor,
             std::move(display_name));
 
         if (semantic_parent == nullptr) {
-            shared_data->global_namespace.symbols.emplace_back(out);
+            shared_data.global_namespace.symbols.emplace_back(out);
         }
 
         // NOTE: insert beforehand so that way children can find us when looking
         // for their semantic parent
-        shared_data->symbols_by_usr[out->usr] = out;
+        shared_data.symbols_by_usr[out->usr] = out;
 
         out->try_visit_children(*this, cursor);
 
         return *out;
     }
 
-    PersistentData* shared_data;
+    PersistentData& shared_data;
 };
 
 constexpr std::optional<PrimitiveTypeType>
@@ -252,9 +251,9 @@ clang_type_to_c_array_type_identifier(ClangToGraphMLBuilder::Job& job,
                 clang_type_to_pointer_type_identifier(job, element_type);
             pointer_type) {
             return CArrayTypeIdentifier{
-                .contents_type = job.shared_data->allocator
-                                     .new_object<PointerTypeIdentifier>(
-                                         std::move(pointer_type.value())),
+                .contents_type =
+                    job.shared_data.allocator.new_object<PointerTypeIdentifier>(
+                        std::move(pointer_type.value())),
                 .size = size,
             };
         }
@@ -267,7 +266,7 @@ clang_type_to_c_array_type_identifier(ClangToGraphMLBuilder::Job& job,
                     job, clang_getElementType(element_type));
                 nested_array) {
                 return CArrayTypeIdentifier{
-                    .contents_type = job.shared_data->allocator
+                    .contents_type = job.shared_data.allocator
                                          .new_object<CArrayTypeIdentifier>(
                                              std::move(nested_array.value())),
                     .size = size,
@@ -321,14 +320,14 @@ _clang_type_to_pointer_type_identifier_recursive_allocating(
                 _clang_type_to_pointer_type_identifier_recursive_allocating(
                     job, pointee);
             ptr) {
-            return job.shared_data->allocator.new_object<PointerTypeIdentifier>(
+            return job.shared_data.allocator.new_object<PointerTypeIdentifier>(
                 ptr);
         }
 
         if (auto concrete =
                 clang_type_to_concrete_type_identifier(job, pointee);
             concrete) {
-            return job.shared_data->allocator.new_object<PointerTypeIdentifier>(
+            return job.shared_data.allocator.new_object<PointerTypeIdentifier>(
                 std::move(concrete.value()));
         }
 
@@ -362,7 +361,7 @@ clang_type_to_pointer_type_identifier(ClangToGraphMLBuilder::Job& job,
         if (pointee.kind == CXType_FunctionProto) {
             int num_args = clang_getNumArgTypes(pointee);
             OrderedCollection<TypeIdentifier> arg_types{
-                job.shared_data->allocator};
+                job.shared_data.allocator};
             arg_types.reserve(num_args);
             for (int i = 0; i < num_args; ++i) {
                 arg_types.emplace_back(clang_type_to_type_identifier(

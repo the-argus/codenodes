@@ -146,12 +146,12 @@ template <typename T> class OrderedCollectionCustom
         size_t num_occupied = 0;
     } m;
 
-    [[nodiscard]] constexpr size_t block_dynamic_array_size()
+    [[nodiscard]] constexpr size_t block_dynamic_array_size() const
     {
         return m.block_dynamic_array_num_occupied;
     }
 
-    [[nodiscard]] constexpr size_t block_dynamic_array_capacity()
+    [[nodiscard]] constexpr size_t block_dynamic_array_capacity() const
     {
         return m.block_dynamic_array.size();
     }
@@ -162,7 +162,7 @@ template <typename T> class OrderedCollectionCustom
         return {m.block_dynamic_array[index], block_size};
     }
 
-    [[nodiscard]] constexpr size_t capacity()
+    [[nodiscard]] constexpr size_t capacity() const
     {
         return block_dynamic_array_size() * block_size;
     }

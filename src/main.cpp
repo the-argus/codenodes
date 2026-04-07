@@ -84,11 +84,7 @@ int main(int argc, const char* argv[])
     }
     auto& ccs = maybe_ccs.value();
 
-    // all memory is leaked, we do not free anything throughout the whole
-    // program, though we can free it all at the end of this function
-    std::pmr::monotonic_buffer_resource memory_resource{};
-
-    cn::ClangToGraphMLBuilder graph_builder(memory_resource);
+    cn::ClangToGraphMLBuilder graph_builder;
 
     for (const auto& entry : ccs) {
 
