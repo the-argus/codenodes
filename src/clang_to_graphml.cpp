@@ -105,7 +105,7 @@ enum CXChildVisitResult ClangToGraphMLBuilder::Job::top_level_cursor_visitor(
                 auto callsym =
                     OwningCXString::clang_getCursorSpelling(current_cursor);
                 auto defsym = OwningCXString::clang_getCursorSpelling(function);
-                std::ignore = fprintf(
+                std::ignore = std::fprintf(
                     stderr,
                     "Found callexpr which does not reference a function: "
                     "callsym is %s and defsym is %s with kind %d named "
@@ -160,10 +160,10 @@ void ClangToGraphMLBuilder::Job::run(
         CXTranslationUnit_None, &unit);
 
     if (error != CXError_Success) {
-        std::ignore = fprintf(stderr,
-                              "Unable to parse translation unit %s due to "
-                              "error code %d, aborting.\n",
-                              filename, error);
+        std::ignore = std::fprintf(stderr,
+                                   "Unable to parse translation unit %s due to "
+                                   "error code %d, aborting.\n",
+                                   filename, error);
         clang_disposeTranslationUnit(unit);
         clang_disposeIndex(index);
         return;
@@ -175,7 +175,7 @@ void ClangToGraphMLBuilder::Job::run(
     for (size_t i = 0; i < num_diagnostic; ++i) {
         CXDiagnostic diagnostic = clang_getDiagnosticInSet(diagnostic, i);
 
-        std::ignore = fprintf(
+        std::ignore = std::fprintf(
             stderr, "DIAGNOSTIC - Encountered while parsing %s: %s\n", filename,
             OwningCXString::clang_formatDiagnostic(
                 diagnostic,

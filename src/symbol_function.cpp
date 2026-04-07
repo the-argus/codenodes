@@ -56,7 +56,7 @@ bool FunctionSymbol::visit_children_impl(ClangToGraphMLBuilder::Job& job,
     const int num_args = clang_getNumArgTypes(type);
 
     if (num_args < 0) {
-        std::ignore = fprintf(
+        std::ignore = std::fprintf(
             stderr,
             "Non-function type { kind: %d } of cursor %s passed to "
             "FunctionSymbol::create_and_visit_children\n",
@@ -69,11 +69,11 @@ bool FunctionSymbol::visit_children_impl(ClangToGraphMLBuilder::Job& job,
     this->return_type.emplace(clang_type_to_type_identifier(job, return_type));
 
     if (clang_isFunctionTypeVariadic(type) == 1) {
-        std::ignore =
-            fprintf(stderr,
-                    "WARNING: Encountered variadic function %s, pretending it "
-                    "has no arguments\n",
-                    this->usr.c_str());
+        std::ignore = std::fprintf(
+            stderr,
+            "WARNING: Encountered variadic function %s, pretending it "
+            "has no arguments\n",
+            this->usr.c_str());
         return true;
     }
 

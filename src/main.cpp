@@ -51,12 +51,12 @@ int main(int argc, const char* argv[])
         argz::parse(about, opts, argc, argv);
     } catch (const std::exception& e) {
         std::ignore =
-            fprintf(stderr, "Bad command line arguments: %s\n", e.what());
+            std::fprintf(stderr, "Bad command line arguments: %s\n", e.what());
         return EXIT_FAILURE;
     }
 
     if (!output_file_path.has_value()) {
-        std::ignore = fprintf(stderr, "Provide an output _file\n");
+        std::ignore = std::fprintf(stderr, "Provide an output _file\n");
         return EXIT_FAILURE;
     }
 
@@ -64,8 +64,8 @@ int main(int argc, const char* argv[])
 
     if (!output_file) {
         std::ignore =
-            fprintf(stderr, "Unable to open output file %s for writing.\n",
-                    output_file_path.value().c_str());
+            std::fprintf(stderr, "Unable to open output file %s for writing.\n",
+                         output_file_path.value().c_str());
         return EXIT_FAILURE;
     }
 

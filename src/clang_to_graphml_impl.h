@@ -275,13 +275,13 @@ clang_type_to_c_array_type_identifier(ClangToGraphMLBuilder::Job& job,
             }
         }
 
-        std::ignore =
-            fprintf(stderr,
-                    "Unknown type %s { kind: %s } in array, saying that "
-                    "it is an array of integers\n",
-                    OwningCXString::clang_getTypeSpelling(element_type).c_str(),
-                    OwningCXString::clang_getTypeKindSpelling(element_type.kind)
-                        .c_str());
+        std::ignore = std::fprintf(
+            stderr,
+            "Unknown type %s { kind: %s } in array, saying that "
+            "it is an array of integers\n",
+            OwningCXString::clang_getTypeSpelling(element_type).c_str(),
+            OwningCXString::clang_getTypeKindSpelling(element_type.kind)
+                .c_str());
         return CArrayTypeIdentifier{
             .contents_type = PrimitiveTypeType::Int32,
             .size = size,
@@ -427,11 +427,11 @@ clang_type_to_reference_type_identifier(ClangToGraphMLBuilder::Job& job,
         };
     }
 
-    std::ignore =
-        fprintf(stderr,
-                "Unknown pointee type { kind: %s } for reference "
-                "type, pretending it is a `const int&`\n",
-                OwningCXString::clang_getTypeKindSpelling(type.kind).c_str());
+    std::ignore = std::fprintf(
+        stderr,
+        "Unknown pointee type { kind: %s } for reference "
+        "type, pretending it is a `const int&`\n",
+        OwningCXString::clang_getTypeKindSpelling(type.kind).c_str());
     return ReferenceTypeIdentifier{
         .is_const = true,
         .kind = kind,
@@ -452,11 +452,11 @@ clang_type_to_type_identifier(ClangToGraphMLBuilder::Job& job,
         return TypeIdentifier{std::move(ref.value())};
     }
 
-    std::ignore =
-        fprintf(stderr,
-                "Attempted to convert unknown type { kind: %s } to "
-                "TypeIdentifier, pretending it is an int\n",
-                OwningCXString::clang_getTypeKindSpelling(type.kind).c_str());
+    std::ignore = std::fprintf(
+        stderr,
+        "Attempted to convert unknown type { kind: %s } to "
+        "TypeIdentifier, pretending it is an int\n",
+        OwningCXString::clang_getTypeKindSpelling(type.kind).c_str());
 
     return TypeIdentifier{NonReferenceTypeIdentifier{
         ConcreteTypeIdentifier{PrimitiveTypeType::Int32}}};

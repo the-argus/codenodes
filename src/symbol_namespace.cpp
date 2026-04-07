@@ -62,13 +62,13 @@ enum CXChildVisitResult visitor(CXCursor input_cursor, CXCursor /* parent */,
         // accessed a type without any typedefs or usings
         break;
     case CXCursor_UnexposedDecl:
-        std::ignore =
-            fprintf(stderr, "unexposed decl %s found in namespace %s\n",
-                    OwningCXString::clang_getCursorSpelling(cursor).c_str(),
-                    args->semantic_parent->usr.c_str());
+        std::ignore = std::fprintf(
+            stderr, "unexposed decl %s found in namespace %s\n",
+            OwningCXString::clang_getCursorSpelling(cursor).c_str(),
+            args->semantic_parent->usr.c_str());
         break;
     default:
-        std::ignore = fprintf(
+        std::ignore = std::fprintf(
             stderr, "unexpected cursor kind %d in namespace\n", int(kind));
         break;
     }
