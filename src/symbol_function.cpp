@@ -12,16 +12,17 @@ size_t FunctionSymbol::get_num_symbols_this_references() const
     return num;
 }
 
-Symbol* FunctionSymbol::get_symbol_this_references(size_t index)
+std::tuple<Symbol*, SymbolReferenceType> FunctionSymbol::get_symbol_this_references(size_t index)
 {
     // using const cast to avoid repeating relatively complicated getter
     // function
-    return const_cast<Symbol*>(
+    auto [ a, b ] =
         const_cast<const FunctionSymbol*>(this)->get_symbol_this_references(
-            index));
+            index);
+    return { const_cast<Symbol*>(a), b };
 }
 
-const Symbol* FunctionSymbol::get_symbol_this_references(size_t index) const
+std::tuple<const Symbol*, SymbolReferenceType> FunctionSymbol::get_symbol_this_references(size_t index) const
 {
     size_t iter = 0;
 
@@ -39,14 +40,14 @@ const Symbol* FunctionSymbol::get_symbol_this_references(size_t index) const
             auto* out2 = iden.try_get_symbol(sub_index);
         }
         assert(out);
-        return out;
+        return { out, SymbolReferenceType::FunctionParameterType };
     }
     const size_t num_symbols = this->return_type.value().get_num_symbols();
     const size_t sub_index = index - iter;
     assert(sub_index < num_symbols);
     auto* out = this->return_type.value().try_get_symbol(sub_index);
     assert(out);
-    return out;
+    return { out, SymbolReferenceType::FunctionReturnType };
 }
 
 bool FunctionSymbol::visit_children_impl(ClangToGraphMLBuilder::Job& job,

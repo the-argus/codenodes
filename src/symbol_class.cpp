@@ -37,7 +37,8 @@ size_t ClassSymbol::get_num_symbols_this_references() const
     return total_symbols;
 }
 
-const Symbol* ClassSymbol::get_symbol_this_references(size_t index) const
+std::tuple<const Symbol*, SymbolReferenceType>
+ClassSymbol::get_symbol_this_references(size_t index) const
 {
     size_t current_search_index = 0;
     const auto find_in_type_collection =
@@ -58,40 +59,47 @@ const Symbol* ClassSymbol::get_symbol_this_references(size_t index) const
     };
 
     if (const auto* sym = find_in_type_collection(type_refs)) {
-        return sym;
+        return {sym, SymbolReferenceType::ClassTypeRef};
     }
     if (const auto* sym = find_in_type_collection(field_types)) {
-        return sym;
+        return {sym, SymbolReferenceType::ClassMemberFunction};
     }
     if (const auto* sym = find_in_type_collection(parent_classes)) {
-        return sym;
+        return {sym, SymbolReferenceType::ClassParentClass};
     }
+
     if (current_search_index + inner_classes.size() > index) {
         assert(current_search_index <= index);
-        return inner_classes.at(index - current_search_index);
+        return {inner_classes.at(index - current_search_index),
+                SymbolReferenceType::ClassInnerClass};
     }
     current_search_index += inner_classes.size();
+
     if (current_search_index + member_functions.size() > index) {
         assert(current_search_index <= index);
-        return member_functions.at(index - current_search_index);
+        return {member_functions.at(index - current_search_index),
+                SymbolReferenceType::ClassMemberFunction};
     }
     current_search_index += member_functions.size();
+
     if (current_search_index + inner_enums.size() > index) {
         assert(current_search_index <= index);
-        return inner_enums.at(index - current_search_index);
+        return {inner_enums.at(index - current_search_index),
+                SymbolReferenceType::ClassInnerEnum};
     }
     current_search_index += inner_enums.size();
 
-    return nullptr;
+    return {};
 }
 
-Symbol* ClassSymbol::get_symbol_this_references(size_t index)
+std::tuple<Symbol*, SymbolReferenceType>
+ClassSymbol::get_symbol_this_references(size_t index)
 {
     // using const cast to avoid repeating relatively complicated getter
     // function
-    return const_cast<Symbol*>(
-        const_cast<const ClassSymbol*>(this)->get_symbol_this_references(
-            index));
+    auto [a, b] =
+        const_cast<const ClassSymbol*>(this)->get_symbol_this_references(index);
+    return {const_cast<Symbol*>(a), b};
 }
 
 namespace {

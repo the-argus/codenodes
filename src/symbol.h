@@ -14,6 +14,27 @@ struct EnumTypeSymbol;
 struct ClassSymbol;
 struct NamespaceSymbol;
 
+/// Describes how a symbol is referenced by another
+enum class SymbolReferenceType : uint8_t
+{
+    // function symbol
+    FunctionParameterType,
+    FunctionReturnType,
+    // class symbol
+    ClassInnerClass,
+    ClassInnerEnum,
+    // ClassFriendClass,
+    ClassParentClass,
+    ClassMemberVarType,
+    ClassMemberFunction,
+    ClassTypeRef,
+    // namespace
+    NamespaceClass,
+    NamespaceEnum,
+    NamespaceFreeFunction,
+    NamespaceInnerNamespace,
+};
+
 enum class SymbolKind : uint8_t
 {
     Namespace,
@@ -40,9 +61,10 @@ struct Symbol
     virtual ~Symbol() = default;
 
     [[nodiscard]] virtual size_t get_num_symbols_this_references() const = 0;
-    [[nodiscard]] virtual const Symbol*
+    [[nodiscard]] virtual std::tuple<const Symbol*, SymbolReferenceType>
     get_symbol_this_references(size_t index) const = 0;
-    [[nodiscard]] virtual Symbol* get_symbol_this_references(size_t index) = 0;
+    [[nodiscard]] virtual std::tuple<Symbol*, SymbolReferenceType>
+    get_symbol_this_references(size_t index) = 0;
 
     constexpr void try_visit_children(ClangToGraphMLBuilder::Job& job,
                                       const CXCursor& cursor)
@@ -114,21 +136,46 @@ struct NamespaceSymbol : public Symbol
         return symbols.size();
     }
 
-    [[nodiscard]] const Symbol*
+    [[nodiscard]] std::tuple<const Symbol*, SymbolReferenceType>
     get_symbol_this_references(size_t index) const final
     {
         if (index >= symbols.size()) {
-            return nullptr;
+            return {};
         }
-        return symbols.at(index);
+        auto* s = symbols.at(index);
+        // namespace symbols are simple enough that we can kind of reverse
+        // engineer which ones they are based on their type
+        switch (s->symbol_kind) {
+        case SymbolKind::Enum:
+            return {s, SymbolReferenceType::NamespaceEnum};
+        case SymbolKind::Aggregate:
+            return {s, SymbolReferenceType::NamespaceClass};
+        case SymbolKind::Function:
+            return {s, SymbolReferenceType::NamespaceFreeFunction};
+        case SymbolKind::Namespace:
+            return {s, SymbolReferenceType::NamespaceInnerNamespace};
+        }
     }
 
-    [[nodiscard]] Symbol* get_symbol_this_references(size_t index) final
+    [[nodiscard]] std::tuple<Symbol*, SymbolReferenceType>
+    get_symbol_this_references(size_t index) final
     {
         if (index >= symbols.size()) {
-            return nullptr;
+            return {};
         }
-        return symbols.at(index);
+        auto* s = symbols.at(index);
+        // namespace symbols are simple enough that we can kind of reverse
+        // engineer which ones they are based on their type
+        switch (s->symbol_kind) {
+        case SymbolKind::Enum:
+            return {s, SymbolReferenceType::NamespaceEnum};
+        case SymbolKind::Aggregate:
+            return {s, SymbolReferenceType::NamespaceClass};
+        case SymbolKind::Function:
+            return {s, SymbolReferenceType::NamespaceFreeFunction};
+        case SymbolKind::Namespace:
+            return {s, SymbolReferenceType::NamespaceInnerNamespace};
+        }
     }
 
   protected:
@@ -177,8 +224,9 @@ struct ClassSymbol : public Symbol
 
   public:
     [[nodiscard]] size_t get_num_symbols_this_references() const final;
-    [[nodiscard]] Symbol* get_symbol_this_references(size_t index) final;
-    [[nodiscard]] const Symbol*
+    [[nodiscard]] std::tuple<Symbol*, SymbolReferenceType>
+    get_symbol_this_references(size_t index) final;
+    [[nodiscard]] std::tuple<const Symbol*, SymbolReferenceType>
     get_symbol_this_references(size_t index) const final;
 
     AggregateKind aggregate_kind;
@@ -216,15 +264,16 @@ struct EnumTypeSymbol : public Symbol
         return 0;
     }
 
-    [[nodiscard]] Symbol* get_symbol_this_references(size_t /*index*/) final
+    [[nodiscard]] std::tuple<Symbol*, SymbolReferenceType>
+    get_symbol_this_references(size_t /*index*/) final
     {
-        return nullptr;
+        return {};
     }
 
-    [[nodiscard]] Symbol*
+    [[nodiscard]] std::tuple<const Symbol*, SymbolReferenceType>
     get_symbol_this_references(size_t /*index*/) const final
     {
-        return nullptr;
+        return {};
     }
 };
 
@@ -243,8 +292,9 @@ struct FunctionSymbol : public Symbol
     }
 
     [[nodiscard]] size_t get_num_symbols_this_references() const final;
-    [[nodiscard]] Symbol* get_symbol_this_references(size_t index) final;
-    [[nodiscard]] const Symbol*
+    [[nodiscard]] std::tuple<Symbol*, SymbolReferenceType>
+    get_symbol_this_references(size_t index) final;
+    [[nodiscard]] std::tuple<const Symbol*, SymbolReferenceType>
     get_symbol_this_references(size_t index) const final;
 
   protected:

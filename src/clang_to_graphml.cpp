@@ -204,20 +204,61 @@ void symbol_recursive_visitor(Symbol* symbol, pugi::xml_node& graph_node)
     }
     symbol->serialized = true;
 
-    graph_node.append_child("node").append_attribute("id").set_value(
-        symbol->display_name);
+    auto node = graph_node.append_child("node");
+    node.append_attribute("id").set_value(symbol->usr);
+    node.append_attribute("display_name").set_value(symbol->display_name);
+    node.append_attribute("nodetype").set_value([symbol] {
+        switch (symbol->symbol_kind) {
+        case cn::SymbolKind::Enum:
+            return "enum";
+        case cn::SymbolKind::Function:
+            return "function";
+        case cn::SymbolKind::Namespace:
+            return "namespace";
+        case cn::SymbolKind::Aggregate:
+            return "aggregate";
+        }
+    }());
 
     const size_t num_children = symbol->get_num_symbols_this_references();
     for (size_t i = 0; i < num_children; ++i) {
-        Symbol* target = symbol->get_symbol_this_references(i);
+        auto [target, reference_type] = symbol->get_symbol_this_references(i);
         if (target == symbol) {
             std::ignore = std::fprintf(stderr, "Warning: recursive symbol %s\n",
                                        symbol->display_name.c_str());
         }
-        auto node = graph_node.append_child("edge");
-        node.append_attribute("source").set_value(symbol->display_name);
+        auto edge = graph_node.append_child("edge");
+        edge.append_attribute("source").set_value(symbol->usr);
+        edge.append_attribute("edgetype").set_value([reference_type] {
+            switch (reference_type) {
+            case cn::SymbolReferenceType::FunctionReturnType:
+                return "function_to_return_type";
+            case cn::SymbolReferenceType::ClassTypeRef:
+                return "class_to_type_ref";
+            case cn::SymbolReferenceType::FunctionParameterType:
+                return "function_to_parameter_type";
+            case cn::SymbolReferenceType::ClassInnerEnum:
+                return "class_to_inner_enum";
+            case cn::SymbolReferenceType::ClassInnerClass:
+                return "class_to_inner_class";
+            case cn::SymbolReferenceType::ClassParentClass:
+                return "class_to_parent_class";
+            case cn::SymbolReferenceType::ClassMemberFunction:
+                return "class_to_member_function";
+            case cn::SymbolReferenceType::ClassMemberVarType:
+                return "class_to_member_variable_type";
+            case cn::SymbolReferenceType::NamespaceEnum:
+                return "namespace_to_contained_enum";
+            case cn::SymbolReferenceType::NamespaceClass:
+                return "namespace_to_contained_class";
+            case cn::SymbolReferenceType::NamespaceFreeFunction:
+                return "namespace_to_contained_function";
+            case cn::SymbolReferenceType::NamespaceInnerNamespace:
+                return "namespace_to_contained_namespace";
+            }
+        }());
         symbol_recursive_visitor(target, graph_node);
-        node.append_attribute("target").set_value(target->display_name);
+        edge.append_attribute("target").set_value(target->usr);
     }
 }
 } // namespace
@@ -246,11 +287,30 @@ bool ClangToGraphMLBuilder::finish(std::ostream& output) noexcept
         .set_value("http://graphml.graphdrawing.org/xmlns "
                    "http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd");
 
+    pugi::xml_node nodetypekey = root.append_child("key");
+    nodetypekey.append_attribute("id").set_value("d0");
+    nodetypekey.append_attribute("for").set_value("node");
+    nodetypekey.append_attribute("attr.name").set_value("nodetype");
+    nodetypekey.append_attribute("attr.type").set_value("string");
+
+    pugi::xml_node edgetypekey = root.append_child("key");
+    edgetypekey.append_attribute("id").set_value("d1");
+    edgetypekey.append_attribute("for").set_value("edge");
+    edgetypekey.append_attribute("attr.name").set_value("edgetype");
+    edgetypekey.append_attribute("attr.type").set_value("string");
+
+    pugi::xml_node nodedisplaynamekey = root.append_child("key");
+    nodetypekey.append_attribute("id").set_value("d2");
+    nodetypekey.append_attribute("for").set_value("node");
+    nodetypekey.append_attribute("attr.name").set_value("display_name");
+    nodetypekey.append_attribute("attr.type").set_value("string");
+
     pugi::xml_node graph = root.append_child("graph");
     graph.append_attribute("id").set_value("G");
     graph.append_attribute("edgedefault").set_value("directed");
 
     // for display purposes, also i think an empty id is invalid
+    this->m_data->global_namespace.usr = "GLOBAL_NAMESPACE";
     this->m_data->global_namespace.display_name = "GLOBAL_NAMESPACE";
 
     // add all nodes and edges
